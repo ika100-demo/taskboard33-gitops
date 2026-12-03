@@ -105,7 +105,8 @@ resources:
     storage: 1Gi
     instances:
       prod:
-        replicas: 3
+        # 1 replica: the local k3d node runs out of memory with 3 (OOM kills, 2026-12-03)
+        replicas: 1
         storage: 20Gi
         backup:
           to: backups
