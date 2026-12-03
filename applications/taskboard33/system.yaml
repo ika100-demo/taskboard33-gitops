@@ -57,7 +57,7 @@ components:
         memory: 512Mi
     instances:
       dev:
-        replicas: 2
+        replicas: 1
       staging: {}
       prod: {}
     expose:
