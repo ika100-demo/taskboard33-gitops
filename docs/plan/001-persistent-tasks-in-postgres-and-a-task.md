@@ -3,68 +3,120 @@ plan_id: 001-persistent-tasks-in-postgres-and-a-task
 spec: 001-persistent-tasks-in-postgres-and-a-task
 feature: Persistent tasks in Postgres and a task web UI
 gitops_app: ika100-demo/taskboard33-gitops
-status: draft
+status: completed
 repos:
-  - id: taskboard33-gitops
-    shape: gitops-app
-    summary: Postgres database for the Task API, two API instances in dev, and the web's wiring to the API
-    acs: [AC-001.1, AC-001.2, AC-001.4, AC-001.5]
-    order: before-merge
-    gitops:
-      - {resource: postgres, type: database}
-      - {uses: postgres, component: taskboard33-api}
-      - {replicas: 2, component: taskboard33-api, instance: dev}
-      - {env: {TASK_API_URL: 'http://taskboard33-api'}, component: taskboard33-web}
-    depends_on: []
-    done: false
-  - id: taskboard33-api
-    shape: service-python
-    summary: Keep tasks in Postgres and answer 503 while the database is unreachable
-    acs: [AC-001.1, AC-001.2, AC-001.3, AC-001.6]
-    criteria:
-      - "Given the API starts with `DATABASE_URL` pointing to an empty Postgres database, when it has started, then it has created its tables itself (no manual migration step), `/ready` answers `200` and `GET /tasks` answers `200` with `[]` (system AC-001.1)"
-      - "Given tasks \"A\", \"B\" and \"C\" were created in this order through `POST /tasks`, when the API process is stopped and a new process (also of a newer version) is started against the same database, then `GET /tasks` answers `200` with exactly those three tasks, each with the same `id`, `title`, `due_date` and `created_at` as returned on creation, oldest first (system AC-001.1) (replaces AC-001.7)"
-      - "Given two API processes run against the same database, when a task is created through `POST /tasks` of one, then `GET /tasks` of the other lists that task with the same `id`, `title`, `due_date` and `created_at` (system AC-001.2)"
-      - "Given the database cannot be reached, when a client sends `GET /tasks`, then the response is `503` within 2 seconds with the JSON body `{\"detail\": <non-empty string>}` (system AC-001.3)"
-      - "Given the database cannot be reached, when a client sends a valid `POST /tasks`, then the response is `503` within 2 seconds with the JSON body `{\"detail\": <non-empty string>}`, and once the database is reachable again `GET /tasks` does not contain that task (system AC-001.3)"
-      - "Given the database cannot be reached, when `/ready` and `/health` are called, then `/ready` answers `503` and `/health` answers `200`; when the database becomes reachable again, then without a restart `/ready` answers `200` and `GET /tasks` and `POST /tasks` work again (system AC-001.3)"
-      - "Given a `POST /tasks` whose `title` is missing, empty, only whitespace or longer than 200 characters after trimming, when it is sent, then the response is `422`, every entry of the `detail` list keeps `loc` and `msg` and carries `rule` with the id of the contract rule it breaks (`title-required`, `title-min`, `title-max`), and no task is stored (system AC-001.6)"
-    arguments: |
-      Use psycopg 3 with a small connection pool; connect timeout 1 s, statement timeout 1 s (see ### Timeouts).
-      Create the schema at startup idempotently (CREATE TABLE IF NOT EXISTS), safe when two instances start at once.
-      Order by created_at, then id, so equal timestamps keep a stable order. The one-replica, one-worker limit of
-      spec 001-create-and-list-tasks-in-memory goes away. Tests run against a real Postgres (testcontainers or a
-      devbox service). Smoke: POST stays dev-only (writes); GET /tasks 200 is the read-only check.
-    depends_on: []
-    done: false
-  - id: taskboard33-web
-    shape: web-nextjs
-    summary: Task list and create form on the home page
-    acs: [AC-001.4, AC-001.5, AC-001.6, AC-001.7]
-    criteria:
-      - "Given `GET {TASK_API_URL}/tasks` answers `200` with tasks \"A\" (due `2026-12-24`) and \"B\" (`due_date` null) in that order, when a user opens `/`, then the page lists \"A\" with \"2026-12-24\" and then \"B\" with \"No due date\", in the order the API returned, showing neither `id` nor `created_at` (system AC-001.4)"
-      - "Given `GET {TASK_API_URL}/tasks` answers `200` with `[]`, when a user opens `/`, then the page shows \"No tasks yet\"; and the list is read on every request, so a task created directly through the API appears on the next page load (system AC-001.4)"
-      - "Given the home page is open, when the user enters the title \"Buy milk\", optionally picks a due date in the browser's date picker, and submits, then the web server sends `POST {TASK_API_URL}/tasks` with the trimmed `title` and `due_date` as `YYYY-MM-DD` or `null`, and on `201` the returned task appears at the end of the list within 2 seconds without a page reload and the form is cleared (system AC-001.5)"
-      - "Given the home page is open, when the user submits a title that is empty, only whitespace or longer than 200 characters after trimming, then the page shows \"Enter a title of 1 to 200 characters\" at the title field, keeps the entered title and due date, and sends no request to the API (system AC-001.6)"
-      - "Given the API answers a submit with `422` and a `detail` list, when the answer arrives, then the page shows each entry's `msg` at the form field named by its `loc` (the last element when `loc` is a list, the value itself when it is a string), keeps the entered values and adds no task to the list (system AC-001.6)"
-      - "Given `GET {TASK_API_URL}/tasks` answers `503`, any other status than `200`, cannot be reached, or does not answer within 2.5 seconds, when a user opens `/`, then the page shows \"Tasks could not be loaded. Try again later.\" in place of the list and does not show \"No tasks yet\" (system AC-001.7)"
-      - "Given a valid submit and `POST {TASK_API_URL}/tasks` answers `503`, any status the contract does not list, cannot be reached, or does not answer within 2.5 seconds, when the answer (or the timeout) arrives, then the page shows \"The task could not be saved. Try again.\" as a form message, keeps the entered values and adds no task to the list (system AC-001.7)"
-    arguments: |
-      The home page is a Server Component that reads the list server-side with no caching (dynamic rendering); the
-      form is a client component that submits through a Server Action, which calls the API. The browser never calls
-      the Task API directly; TASK_API_URL is a server-only variable (never NEXT_PUBLIC_*). Replace the template's
-      landing content on `/`. Smoke: page `/` loads (read-only, all envs); creating a `smoke-<uuid>` task is @writes.
-    depends_on: []
-    done: false
+- id: taskboard33-gitops
+  shape: gitops-app
+  summary: Postgres database for the Task API, two API instances in dev, and the web's wiring to the API
+  acs:
+  - AC-001.1
+  - AC-001.2
+  - AC-001.4
+  - AC-001.5
+  order: before-merge
+  gitops:
+  - resource: postgres
+    type: database
+  - uses: postgres
+    component: taskboard33-api
+  - replicas: 2
+    component: taskboard33-api
+    instance: dev
+  - env:
+      TASK_API_URL: http://taskboard33-api
+    component: taskboard33-web
+  depends_on: []
+  done: true
+- id: taskboard33-api
+  shape: service-python
+  summary: Keep tasks in Postgres and answer 503 while the database is unreachable
+  acs:
+  - AC-001.1
+  - AC-001.2
+  - AC-001.3
+  - AC-001.6
+  criteria:
+  - Given the API starts with `DATABASE_URL` pointing to an empty Postgres database, when it has started,
+    then it has created its tables itself (no manual migration step), `/ready` answers `200` and `GET
+    /tasks` answers `200` with `[]` (system AC-001.1)
+  - Given tasks "A", "B" and "C" were created in this order through `POST /tasks`, when the API process
+    is stopped and a new process (also of a newer version) is started against the same database, then
+    `GET /tasks` answers `200` with exactly those three tasks, each with the same `id`, `title`, `due_date`
+    and `created_at` as returned on creation, oldest first (system AC-001.1) (replaces AC-001.7)
+  - Given two API processes run against the same database, when a task is created through `POST /tasks`
+    of one, then `GET /tasks` of the other lists that task with the same `id`, `title`, `due_date` and
+    `created_at` (system AC-001.2)
+  - 'Given the database cannot be reached, when a client sends `GET /tasks`, then the response is `503`
+    within 2 seconds with the JSON body `{"detail": <non-empty string>}` (system AC-001.3)'
+  - 'Given the database cannot be reached, when a client sends a valid `POST /tasks`, then the response
+    is `503` within 2 seconds with the JSON body `{"detail": <non-empty string>}`, and once the database
+    is reachable again `GET /tasks` does not contain that task (system AC-001.3)'
+  - Given the database cannot be reached, when `/ready` and `/health` are called, then `/ready` answers
+    `503` and `/health` answers `200`; when the database becomes reachable again, then without a restart
+    `/ready` answers `200` and `GET /tasks` and `POST /tasks` work again (system AC-001.3)
+  - Given a `POST /tasks` whose `title` is missing, empty, only whitespace or longer than 200 characters
+    after trimming, when it is sent, then the response is `422`, every entry of the `detail` list keeps
+    `loc` and `msg` and carries `rule` with the id of the contract rule it breaks (`title-required`, `title-min`,
+    `title-max`), and no task is stored (system AC-001.6)
+  arguments: |
+    Use psycopg 3 with a small connection pool; connect timeout 1 s, statement timeout 1 s (see ### Timeouts).
+    Create the schema at startup idempotently (CREATE TABLE IF NOT EXISTS), safe when two instances start at once.
+    Order by created_at, then id, so equal timestamps keep a stable order. The one-replica, one-worker limit of
+    spec 001-create-and-list-tasks-in-memory goes away. Tests run against a real Postgres (testcontainers or a
+    devbox service). Smoke: POST stays dev-only (writes); GET /tasks 200 is the read-only check.
+  depends_on: []
+  done: true
+- id: taskboard33-web
+  shape: web-nextjs
+  summary: Task list and create form on the home page
+  acs:
+  - AC-001.4
+  - AC-001.5
+  - AC-001.6
+  - AC-001.7
+  criteria:
+  - Given `GET {TASK_API_URL}/tasks` answers `200` with tasks "A" (due `2026-12-24`) and "B" (`due_date`
+    null) in that order, when a user opens `/`, then the page lists "A" with "2026-12-24" and then "B"
+    with "No due date", in the order the API returned, showing neither `id` nor `created_at` (system AC-001.4)
+  - Given `GET {TASK_API_URL}/tasks` answers `200` with `[]`, when a user opens `/`, then the page shows
+    "No tasks yet"; and the list is read on every request, so a task created directly through the API
+    appears on the next page load (system AC-001.4)
+  - Given the home page is open, when the user enters the title "Buy milk", optionally picks a due date
+    in the browser's date picker, and submits, then the web server sends `POST {TASK_API_URL}/tasks` with
+    the trimmed `title` and `due_date` as `YYYY-MM-DD` or `null`, and on `201` the returned task appears
+    at the end of the list within 2 seconds without a page reload and the form is cleared (system AC-001.5)
+  - Given the home page is open, when the user submits a title that is empty, only whitespace or longer
+    than 200 characters after trimming, then the page shows "Enter a title of 1 to 200 characters" at
+    the title field, keeps the entered title and due date, and sends no request to the API (system AC-001.6)
+  - Given the API answers a submit with `422` and a `detail` list, when the answer arrives, then the page
+    shows each entry's `msg` at the form field named by its `loc` (the last element when `loc` is a list,
+    the value itself when it is a string), keeps the entered values and adds no task to the list (system
+    AC-001.6)
+  - Given `GET {TASK_API_URL}/tasks` answers `503`, any other status than `200`, cannot be reached, or
+    does not answer within 2.5 seconds, when a user opens `/`, then the page shows "Tasks could not be
+    loaded. Try again later." in place of the list and does not show "No tasks yet" (system AC-001.7)
+  - Given a valid submit and `POST {TASK_API_URL}/tasks` answers `503`, any status the contract does not
+    list, cannot be reached, or does not answer within 2.5 seconds, when the answer (or the timeout) arrives,
+    then the page shows "The task could not be saved. Try again." as a form message, keeps the entered
+    values and adds no task to the list (system AC-001.7)
+  arguments: |
+    The home page is a Server Component that reads the list server-side with no caching (dynamic rendering); the
+    form is a client component that submits through a Server Action, which calls the API. The browser never calls
+    the Task API directly; TASK_API_URL is a server-only variable (never NEXT_PUBLIC_*). Replace the template's
+    landing content on `/`. Smoke: page `/` loads (read-only, all envs); creating a `smoke-<uuid>` task is @writes.
+  depends_on: []
+  done: true
 gitops_pin:
-  - service: taskboard33-api
-    overlay: dev
-    apply_after: taskboard33-api
-    note: the database and DATABASE_URL arrive with the gitops entry before any repo merges, so the API can be pinned as soon as its own PR merges
-  - service: taskboard33-web
-    overlay: dev
-    apply_after: merge_of_all
-    note: the web's dev smoke (create a task, reload, still listed) is meaningful only against the database-backed API
+- service: taskboard33-api
+  overlay: dev
+  apply_after: taskboard33-api
+  note: the database and DATABASE_URL arrive with the gitops entry before any repo merges, so the API
+    can be pinned as soon as its own PR merges
+- service: taskboard33-web
+  overlay: dev
+  apply_after: merge_of_all
+  note: the web's dev smoke (create a task, reload, still listed) is meaningful only against the database-backed
+    API
 ---
 
 ## taskboard33-gitops — Postgres database for the Task API, two API instances in dev, and the web's wiring to the API
