@@ -27,7 +27,7 @@ environments:
     host: '{component}.{system}-staging.localhost'
     observability:
     # host: "{component}.staging.example.com"
-      ui: lgtm
+      ui: none
   prod:
     policy: "off"
     host: '{component}.{system}-prod.localhost'

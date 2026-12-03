@@ -19,7 +19,7 @@ spec:
         app.kubernetes.io/managed-by: gitops-app
         app: otel-collector
       annotations:
-        checksum/config: 08f46b335623d21f
+        checksum/config: d6f7aa59724c1f82
         checksum/tailer: 5f38d30e83bc511a
     spec:
       serviceAccountName: otel-collector
