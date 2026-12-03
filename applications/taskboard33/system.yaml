@@ -20,7 +20,7 @@ environments:
     host: "{component}.{system}-dev.localhost"
     policy: "off"
     observability:
-      ui: lgtm
+      ui: none
   staging:
     promote: after-dev-smoke
     policy: "off"
